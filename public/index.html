@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OPMS — Online Pharmacy Management System</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand" id="brandHome" role="button" tabindex="0">
+        <div class="brand-logo" aria-hidden="true">Rx+</div>
+        <div>
+          <h1>OPMS Pharmacy</h1>
+          <p class="brand-sub">Online Pharmacy Management System &bull; v1.0</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="modeBadge" class="mode-badge" title="Runtime storage mode">Checking mode...</span>
+        <button id="cartNavBtn" class="btn btn-outline">
+          Cart <span id="cartCountBadge" class="pill-count">0</span>
+        </button>
+        <div id="authArea">
+          <button id="openAuthBtn" class="btn btn-primary">Login / Register</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="subnav">
+    <div class="container subnav-inner" id="navTabs">
+      <button class="tab-btn active" data-tab="catalog">Medicine Catalog</button>
+      <button class="tab-btn" data-tab="checkout">Cart &amp; Checkout</button>
+      <button class="tab-btn" data-tab="orders">Orders &amp; Tracking</button>
+      <button class="tab-btn role-tab hidden" data-tab="pharmacist" data-roles="pharmacist,admin">Pharmacist Verification</button>
+      <button class="tab-btn role-tab hidden" data-tab="admin" data-roles="admin">Admin &amp; Inventory</button>
+      <button class="tab-btn role-tab hidden" data-tab="delivery" data-roles="delivery,admin">Delivery Portal</button>
+    </div>
+  </nav>
+
+  <main class="container main-content">
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- TAB 1: MEDICINE CATALOG -->
+    <section id="tab-catalog" class="tab-panel active">
+      <div class="hero-banner">
+        <div>
+          <h2>Verified Medicines, Transparent Stock &amp; FEFO Safety</h2>
+          <p>Search by brand name, generic salt composition, or therapeutic category. Schedule H/H1 Rx drugs require pharmacist prescription verification before dispatch.</p>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-chip"><strong id="statTotalMeds">0</strong><span>Medicines</span></div>
+          <div class="stat-chip"><strong id="statOtcCount">0</strong><span>OTC</span></div>
+          <div class="stat-chip"><strong id="statRxCount">0</strong><span>Rx (Sch H/H1)</span></div>
+        </div>
+      </div>
+
+      <div class="search-bar-card">
+        <input id="searchInput" type="search" placeholder="Search medicine name, salt composition (e.g., Paracetamol, Amoxicillin), or code..." />
+        <select id="categoryFilter">
+          <option value="All">All Categories</option>
+        </select>
+        <select id="rxFilter">
+          <option value="All">All Types (OTC &amp; Rx)</option>
+          <option value="OTC">OTC Only</option>
+          <option value="RX">Rx Required Only</option>
+        </select>
+      </div>
+
+      <div id="medicineGrid" class="medicine-grid"></div>
+    </section>
+
+    <!-- TAB 2: CART & CHECKOUT -->
+    <section id="tab-checkout" class="tab-panel">
+      <div class="two-col-layout">
+        <div class="card">
+          <div class="card-header">
+            <h3>Shopping Cart</h3>
+            <button id="clearCartBtn" class="btn btn-sm btn-outline">Clear Cart</button>
+          </div>
+          <div id="cartItemsList"></div>
+        </div>
+
+        <div class="card">
+          <h3>Checkout &amp; Prescription</h3>
+          <div id="rxNoticeBox" class="alert alert-warning hidden">
+            <strong>Rx Verification Required:</strong> Your cart contains Schedule H/H1 prescription medicine(s). Please upload a valid doctor's prescription (JPG, PNG, or PDF &le; 5 MB).
+          </div>
+
+          <div id="rxUploadSection" class="form-group hidden">
+            <label for="rxFileInput">Upload Doctor's Prescription (JPG / PNG / PDF, max 5 MB)</label>
+            <input id="rxFileInput" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" />
+            <div id="rxUploadStatus" class="muted-text">No prescription uploaded yet.</div>
+          </div>
+
+          <div class="form-group">
+            <label for="deliveryAddressInput">Delivery Address</label>
+            <textarea id="deliveryAddressInput" rows="3" placeholder="Enter full street address, landmark, and PIN code..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label>Payment Method</label>
+            <div class="radio-group">
+              <label class="radio-card">
+                <input type="radio" name="paymentMethod" value="ONLINE" checked />
+                <span>Online Payment (UPI / Card)</span>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="paymentMethod" value="COD" />
+                <span>Cash on Delivery (COD)</span>
+              </label>
+            </div>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="simulateFailChk" />
+              <span>Simulate Online Payment Gateway Failure (Test Retry Flow)</span>
+            </label>
+          </div>
+
+          <div class="totals-box">
+            <div class="totals-row"><span>Subtotal</span><span id="summarySubtotal">&#8377;0.00</span></div>
+            <div class="totals-row"><span>GST (5%)</span><span id="summaryGst">&#8377;0.00</span></div>
+            <div class="totals-row grand"><span>Grand Total</span><span id="summaryTotal">&#8377;0.00</span></div>
+          </div>
+
+          <button id="placeOrderBtn" class="btn btn-primary btn-block">Place Order</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ORDERS & TRACKING -->
+    <section id="tab-orders" class="tab-panel">
+      <div class="card mb-20">
+        <h3>Track Order by Order ID or Tracking ID</h3>
+        <div class="inline-search">
+          <input id="trackOrderInput" type="text" placeholder="e.g., OPMS-123456 or TRK-A1B2C3" />
+          <button id="trackOrderBtn" class="btn btn-primary">Track Order</button>
+        </div>
+        <div id="trackResultBox" class="mt-16"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>My Orders &amp; Invoices</h3>
+          <button id="refreshOrdersBtn" class="btn btn-sm btn-outline">Refresh</button>
+        </div>
+        <div id="ordersListContainer"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PHARMACIST VERIFICATION -->
+    <section id="tab-pharmacist" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Pharmacist Prescription Verification Queue</h3>
+            <p class="muted-text">Schedule H / H1 orders remain locked until a licensed pharmacist approves the uploaded prescription.</p>
+          </div>
+          <button id="refreshRxQueueBtn" class="btn btn-sm btn-outline">Refresh Queue</button>
+        </div>
+        <div id="pharmacistQueueContainer"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ADMIN & INVENTORY -->
+    <section id="tab-admin" class="tab-panel">
+      <div class="stats-grid">
+        <div class="card stat-card">
+          <span class="muted-text">Total Orders</span>
+          <strong id="adminTotalOrders">0</strong>
+        </div>
+        <div class="card stat-card">
+          <span class="muted-text">Total Revenue</span>
+          <strong id="adminTotalRevenue">&#8377;0.00</strong>
+        </div>
+        <div class="card stat-card">
+          <span class="muted-text">Low Stock Alerts (&le;15)</span>
+          <strong id="adminLowStockCount" class="text-danger">0</strong>
+        </div>
+        <div class="card stat-card">
+          <span class="muted-text">Expiring Within 90 Days</span>
+          <strong id="adminExpiringCount" class="text-warning">0</strong>
+        </div>
+      </div>
+
+      <div class="two-col-layout mt-20">
+        <div class="card">
+          <h3>Add New Medicine &amp; Initial Batch</h3>
+          <form id="addMedicineForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Medicine Code</label>
+                <input name="code" type="text" placeholder="MED-111" required />
+              </div>
+              <div class="form-group">
+                <label>Medicine Name</label>
+                <input name="name" type="text" placeholder="e.g., Allegra 120mg" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Salt Composition</label>
+              <input name="salt_composition" type="text" placeholder="e.g., Fexofenadine (120mg)" required />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Category</label>
+                <input name="category" type="text" placeholder="Antihistamine" required />
+              </div>
+              <div class="form-group">
+                <label>Manufacturer</label>
+                <input name="manufacturer" type="text" placeholder="Sanofi India" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Unit Price (&#8377;)</label>
+                <input name="price" type="number" step="0.01" min="0" required />
+              </div>
+              <div class="form-group">
+                <label>Dispensing Type</label>
+                <select name="rx_required">
+                  <option value="0">OTC (No Rx)</option>
+                  <option value="1">Rx Required (Schedule H)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Batch Number</label>
+                <input name="batch_number" type="text" placeholder="B-2601" required />
+              </div>
+              <div class="form-group">
+                <label>Initial Quantity</label>
+                <input name="quantity" type="number" min="0" required />
+              </div>
+              <div class="form-group">
+                <label>Expiry Date</label>
+                <input name="expiry_date" type="date" required />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Add Medicine to Catalog</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Low Stock &amp; Expiry Alerts</h3>
+          <div id="adminAlertsContainer"></div>
+        </div>
+      </div>
+
+      <div class="card mt-20">
+        <h3>Medicine Master &amp; FEFO Batch Inventory</h3>
+        <div id="adminInventoryTable"></div>
+      </div>
+    </section>
+
+    <!-- TAB 6: DELIVERY PORTAL -->
+    <section id="tab-delivery" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h3>Delivery Partner Dispatch &amp; Status Updates</h3>
+          <button id="refreshDeliveryBtn" class="btn btn-sm btn-outline">Refresh</button>
+        </div>
+        <div id="deliveryOrdersContainer"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Online Pharmacy Management System (OPMS) &bull; Software Engineering (ESC-501) Prototype &bull; Prepared by Tanay Bose (Roll: 13000124107), Techno Main Salt Lake</p>
+    </div>
+  </footer>
+
+  <!-- AUTH MODAL -->
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="authModalTitle">Sign In to OPMS</h3>
+        <button id="closeAuthModal" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <div class="auth-switch">
+        <button id="showLoginTab" class="active">Login</button>
+        <button id="showRegisterTab">Register</button>
+      </div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label>Email</label>
+          <input id="loginEmail" type="email" required placeholder="customer@opms.in" />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input id="loginPassword" type="password" required placeholder="Demo@123" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Login</button>
+
+        <div class="demo-accounts">
+          <p class="muted-text">Quick Demo Accounts (Password: <code>Demo@123</code>):</p>
+          <div class="demo-btn-grid">
+            <button type="button" class="btn btn-sm btn-outline demo-login-btn" data-email="customer@opms.in">Customer</button>
+            <button type="button" class="btn btn-sm btn-outline demo-login-btn" data-email="pharmacist@opms.in">Pharmacist</button>
+            <button type="button" class="btn btn-sm btn-outline demo-login-btn" data-email="admin@opms.in">Admin</button>
+            <button type="button" class="btn btn-sm btn-outline demo-login-btn" data-email="delivery@opms.in">Delivery</button>
+          </div>
+        </div>
+      </form>
+
+      <form id="registerForm" class="hidden">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input id="regName" type="text" required placeholder="e.g., Arjun Mehta" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Email</label>
+            <input id="regEmail" type="email" required placeholder="arjun@example.com" />
+          </div>
+          <div class="form-group">
+            <label>Phone (10 digits)</label>
+            <input id="regPhone" type="tel" pattern="\d{10}" required placeholder="9876543210" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Address</label>
+          <textarea id="regAddress" rows="2" required placeholder="Full delivery address..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Password (min 6 chars)</label>
+          <input id="regPassword" type="password" minlength="6" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Create Customer Account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- INVOICE MODAL -->
+  <div id="invoiceModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>Digital Pharmacy Invoice</h3>
+        <button id="closeInvoiceModal" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <div id="invoiceContent"></div>
+      <div class="modal-footer">
+        <button id="printInvoiceBtn" class="btn btn-primary">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
